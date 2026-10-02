@@ -12,9 +12,15 @@ It is a view over host-owned state, not a source of truth. See
 - pnpm, Vite, Vue 3, flowbite-vue
 - `@microsoft/agent-host-protocol` (official TS client)
 
-## Status
+## Development
 
-Early design phase — not usable yet.
+```sh
+cd app
+pnpm install
+pnpm dev          # Vite dev server
+pnpm mock-host    # optional: mock AHP host on ws://localhost:8765
+pnpm build        # typecheck + production build
+```
 
 ## Licence
 

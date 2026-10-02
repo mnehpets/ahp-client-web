@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+/*
+ * Global base styles only — rules that target html/body/:root cannot be
+ * scoped to an SFC. Everything else is Tailwind utilities in templates or
+ * scoped styles inside the owning component.
+ */
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50;
+}

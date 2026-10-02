@@ -42,7 +42,7 @@ AHP defines three concerns: the **host** (standalone sessions server), **clients
 | Durability, history retention | Host | Turns retained on the chat channel; client re-fetches on refresh |
 | Harness integration (Claude, opencode, pi) | Existing AHP hosts | e.g. `pi-ahp`, `ahpd`, VS Code agent host |
 | Client's local view of state | Web client | Snapshot + replayed actions → same reducers as host |
-| Optimistic local actions | Web client | Applied locally with `clientSeq`, reconciled on echo (`origin {client, clientSeq}`) |
+| Optimistic local actions | Client | Write-ahead dispatch with `clientSeq`; reconciled on the echoed envelope |
 | UI-only state (selection, drafts UI, scroll, theme) | Web client | localStorage/local state only |
 
 Key rule: the browser never becomes a source of truth. Refresh = reconnect →
@@ -77,15 +77,28 @@ WebSocket ⇄ AHP client lib ⇄ per-channel reducer ⇄ Vue reactivity ⇄ comp
   `RootState | SessionState | ChatState` plus subscription metadata.
 - Actions flow: server envelope → apply protocol reducer → state update →
   reactive consumers (`computed` selectors per component).
-- Client-originated actions: dispatch through the same reducer locally (optimistic),
-  tag with `clientSeq`, reconcile on the echoed envelope.
+- Client-originated actions are write-ahead dispatches (`dispatchAction`, tagged
+  `clientSeq`); the echoed envelope is the single application point, so replay
+  stays idempotent. `origin.clientSeq` reconciles our own echoes (pending-send
+  indicator), and an echo with `rejectionReason` means the action never landed
+  in server state — nothing to roll back, surface it instead.
 - Vue binding: expose the per-channel state via composables
   (`useRootChannel()`, `useSession(uri)`, `useChat(uri)`); convert to shallow refs,
   never deep-proxy large state trees (turns can be big).
 - Snapshot + `fromSeq` replay covers reconnect gaps.
 
-Open: whether to wrap in pinia or keep plain module-level state. Lean plain
-state first; the protocol already dictates the shape.
+Decision: plain state, **instance-scoped** — no pinia, no module-level
+singletons. `createAhpClientStore()` (`app/src/ahp/connection.ts`) builds one
+store per connection; the app root provides it (`provideConnection`) and
+composables (`useConnection`, `useRootChannel`) inject it. An embedding host
+can mount several stores, each with its own scope and lifecycle.
+
+Session state follows the same pattern in two pieces. The session catalogue is
+an imperative cache rather than state-tree state (the list can be arbitrarily
+large), kept live by the `root/session*` events — which are protocol
+notifications, **not** action envelopes. Each subscribed session channel gets
+its own projection: snapshot → `sessionReducer` replay, idempotent by
+`serverSeq`, released when the view goes away.
 
 ## 4. Message flows
 
@@ -94,20 +107,38 @@ state first; the protocol already dictates the shape.
 - `listSessions` on connect; maintain cache keyed by `resource`.
 - Apply the three root notifications; treat `SessionSummary.status` as a bitset
   (`Idle=1, Error=2, InProgress=8, InputNeeded=24, IsRead=32, IsArchived=64`);
-  always bitwise checks.
+  always bitwise checks — `InputNeeded` implies `InProgress`.
 - `SessionState.inputNeeded` gives the "why is it blocked" roll-up (chat input,
   tool confirmation, tool client execution, tool auth) without subscribing to chats.
+  Note `session/inputNeededSet` / `inputNeededRemoved` also drive the activity
+  bits of `status` inside `sessionReducer`; title/activity/status mirrors on the
+  catalogue arrive separately as `root/sessionSummaryChanged`.
 
 ### Conversation
 
-- Turn history: `turns` + `turnsNextCursor` → `fetchTurns` on scroll-up.
+- Turn history: `turns` is a tail window; `turnsNextCursor` presence means older
+  turns exist. The `view.turns` subscribe option is advisory only. `fetchTurns`
+  returns an **empty** result — the host dispatches an ordered `chat/turnsLoaded`
+  envelope (oldest-first, deduped by turn id, prepended) before it replies.
 - Streaming: `chat/responsePart` creates parts, `chat/delta` appends markdown,
-  `chat/reasoning` appends reasoning.
+  `chat/reasoning` appends reasoning — deltas append to a **pre-existing** part
+  matched by id, so the empty part always arrives first. `chat/responsePart`
+  silently drops error parts by design: errors arrive via `chat/error`, which
+  appends the error part and finalizes the turn atomically.
+- The chat's `status` activity bits are reducer-derived, not producer-set:
+  `Error` is sticky after a failed turn; `InputNeeded` whenever a blocking tool
+  call (`pending-confirmation` / `pending-result-confirmation` / `auth-required`)
+  or an open input request exists; else `InProgress` with `activeTurn`, else
+  `Idle`.
 - Sending: user composes `Message` (text, attachments, `model`/`agent` selection) →
-  `chat/turnStarted`; mid-turn extras go via steering (`chat/pendingMessageSet`,
-  kind `steering`) or queue (kind `queued`).
-- Interruption: `chat/turnCancelled`. Errors: turn ends `error`; if the final
-  `ErrorResponsePart.resumable`, offer `chat/turnResume`.
+  `chat/turnStarted` (only `MessageKind.User` messages may be client-sent);
+  mid-turn extras go via steering (`chat/pendingMessageSet`, kind `steering`) or
+  queue (kind `queued` — auto-started as a new turn when the current one ends).
+  Unsent composer state syncs as `chat/draftChanged`, debounced.
+- Interruption: `chat/turnCancelled` (requires a `duration`). Errors: turn ends
+  `error`; `chat/turnResume` only acts when the latest turn ended in `error` with
+  a final `ErrorResponsePart.resumable` — it pops that turn back into
+  `activeTurn`.
 
 ### Tool calls & approvals
 
@@ -115,30 +146,75 @@ Render the spec's status machine:
 `streaming → pending-confirmation → running → (auth-required) → pending-result-confirmation → completed | cancelled`.
 
 - `pending-confirmation`: binary approve/deny via `chat/toolCallConfirmed`; render
-  server-provided `options` when present; allow `editedToolInput` when `editable`.
-- `pending-result-confirmation`: `chat/toolCallResultConfirmed`.
+  server-provided `options` when present (each carries `kind: approve|deny` —
+  clicking one sends its `selectedOptionId`); allow `editedToolInput` when
+  `editable` (inline string input only — referenced `ContentRef` input is
+  replaced host-side and must not be cached).
+- `pending-result-confirmation`: `chat/toolCallResultConfirmed` (approve →
+  completed; reject → `cancelled` with `result-denied`).
+- Approvals are dispatched with `confirmed: 'user-action'`; denials with
+  `reason: 'denied'`. Only the **active** turn accepts these — the reducer
+  ignores tool-call actions targeting completed turns, so history renders
+  read-only.
 - Unrecognized client-tool call → `chat/toolCallConfirmed { approved: false, reason: 'denied' }`.
 
 ### Input requests (elicitation)
 
 - Live `InputRequestResponsePart` in the active turn; answers via
-  `chat/inputAnswerChanged` (debounced drafts) then `chat/inputCompleted`.
+  `chat/inputAnswerChanged` (debounced drafts; `answer: undefined` clears) then
+  `chat/inputCompleted` (`accept`/`decline`/`cancel` + final answers keyed by
+  question id). Completion rewrites the part in place — `response` marks it
+  closed and the transcript keeps the whole exchange.
+- Question kinds: text/number/integer/boolean/single-select/multi-select;
+  `required` questions gate Accept. Answer values are typed
+  (`text|number|boolean|selected|selected-many`), so the form resolves option
+  labels from the question's `options`.
 - Session-level mirror in `inputNeeded` lets a session-list-only client answer too
   (dispatch to the chat URI without subscribing).
 
-## 5. Settings: agents, models, customizations
+## 5. Settings: harnesses, models, customizations
 
+- **Terminology** — the spec calls each harness an "agent" (`AgentInfo` in
+  `RootState.agents`: the thing sessions are created with — Claude Code, pi, …).
+  A **custom agent** (`AgentCustomization` → `Message.agent` / `AgentSelection`)
+  is a *mode* of a harness (plan / ask / execute / design, …): a markdown
+  persona selected per message, resolved via the session's customization tree.
+  This UI says **harness** for the former and reserves **agent** for the latter.
+- **A session is permanently bound to its harness.** `createSession` picks the
+  `AgentInfo` by `provider`, and `provider` is an identity field — `resource`,
+  `provider`, `createdAt` never change (summary updates must omit them). There
+  is no migration command; switching harnesses means dispose + create. Mutable
+  afterwards: working directories, per-message `model` / `agent`.
+- **Custom agents: harness-scoped menu, per-message pick.** `AgentCustomization`
+  entries are children of the harness's containers (bundled plugins, watched
+  directories), propagated into `SessionState.customizations` at creation — an
+  `AgentSelection.uri` must resolve there, so the menu is harness-bound (but
+  live: watched directories contribute new children, toggles flip). The pick
+  itself is a plain `Message.agent` field: no chat- or session-level agent
+  state exists, so it may change every turn (or drop back to the provider
+  default) — historic messages record what they used for edit-and-resend.
 - **Catalogue** from `RootState.agents` → `AgentInfo { provider, displayName, models[] }`.
 - **Model config**: `SessionModelInfo.configSchema` is a form schema (object with
   properties, enums, labels); render as a generated form, submit values in
-  `ModelSelection.config` on each message.
-- **Selection is per message**: `Message.model` / `Message.agent`; remember the
-  last-used selection per chat for prefill; historic turns record what was used
-  (for edit-and-resend).
-- **Customizations** (`SessionState.customizations`): render plugins/directories and
-  children (agents, skills, prompts, rules, hooks, MCP servers); toggle via
+  `ModelSelection.config` on each message. Values are **JSON primitives only** —
+  schema fields of type array/object cannot ride on `ModelSelection.config` and
+  are shown as non-editable. Switching models resets config (it is model-specific).
+- **Selection is per message**: `Message.model` / `Message.agent`; historic turns
+  record what they used (for edit-and-resend). Prefill comes from the host's own
+  state — the draft first (it *is* the composer), else the newest message that
+  recorded a selection — so no per-chat client store exists.
+- **Agent picks may pin the model**: `AgentCustomization.model` wins over the
+  model select (which shows the pin, disabled) and `model` is omitted from the
+  message. Agents with `disableUserInvocation` are hidden from the picker.
+- **Customizations** (`SessionState.customizations`): render plugins/directories
+  and children (agents, skills, prompts, rules, hooks, MCP servers); toggle via
   `session/customizationToggled` carrying the **complete** enablement array
-  (session/workspace/global, descending specificity).
+  (session/workspace/global, descending specificity). The array **replaces** all
+  prior decisions for that entry — a session-scope toggle must resend the
+  workspace/global decisions it wants to preserve (`toggledEnablement` in
+  `app/src/ahp/session.ts`). Plain children carry a single `enabled` flag
+  (absent = on); plugins/MCP servers carry `enablement` (effective =
+  most-specific decision).
 - Optionally register browser-provided tools via `session/activeClientSet`
   (makes the web client an active client; also required to publish plugins).
 
@@ -158,17 +234,34 @@ Render the spec's status machine:
 
 ## 7. UI layout (initial sketch)
 
-- Left: session list (status badges, unread dots from IsRead, activity subtitle).
-- Center: chat transcript (turns as cards; streaming markdown; tool call cards inline
-  with approval affordances; input-request forms inline).
-- Right: inspector — session state, inputNeeded, customizations, model/agent picker,
-  changesets. Collapsible.
+- Left: session list (title + activity subtitle; a single attention dot at
+  the far right — amber needs-input, red error, green new-since-read; nothing
+  when all clear, dimmed when archived). The harness select above it is a
+  creation parameter, not a list filter.
+- Center: chat transcript (turns as cards; user message as a tinted bubble,
+  streaming markdown; tool call cards inline with approval affordances;
+  input-request forms inline). Session details (meta, inputNeeded, dispose)
+  sit in an inline `<details>` disclosure under the chat header — occasional
+  reference info stays in the session's own scope instead of a side panel.
+- Host info (capabilities, harness catalogue): a modal dialog opened from a
+  quiet header button — rarely needed reference detail, deliberately absent
+  from the workspace (most users never open it).
 - Top of composer: model/agent selectors + attachment button.
 - flowbite-vue components: drawer/sidebar, cards, badges, buttons, dropdowns, modals
   for confirmations, textarea for composer.
 
 ## 8. Error handling & reconnection
 
+- **Provenance on every error**: the UI labels each failure with where it was
+  observed — `internal` (this client: validation, client-side timeouts),
+  `host` (AHP RPC errors, transport failures, rejected dispatches), or
+  `harness` (messages tunneled through AHP state: turn error parts,
+  tool-call errors, `creationError`). See `app/src/ahp/errors.ts`.
+- A `host` message may still quote a failure from behind the host — e.g. an
+  `AuthRequired` (`-32007`) whose text is the harness's own ("Authentication
+  is required to use Claude", reached via ACP). The origin names the layer
+  observed; `codeName`/`errorType` name the class. Tool-result errors are
+  `{ message, code }`, turn/creation errors are `ErrorInfo` (`errorType`).
 - All commands are JSON-RPC 2.0; map error codes to user-visible toasts; use spec
   application error codes where available (e.g. `SessionAlreadyExists` `-32003`).
 - Reconnect: use the `reconnect` command with previous subscriptions; re-fetch the
