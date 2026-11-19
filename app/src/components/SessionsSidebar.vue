@@ -45,29 +45,27 @@ function toggle(uri: string): void {
     <div class="shrink-0 border-b border-slate-100 p-3">
       <div class="flex items-center gap-2">
         <h2 class="text-sm font-semibold text-slate-900">Sessions</h2>
-        <button
-          class="ml-auto rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-          @click="refreshSessions"
-        >
+        <fwb-button size="sm" color="alternative" class="ml-auto" @click="refreshSessions">
           Refresh
-        </button>
+        </fwb-button>
       </div>
       <!-- Harness is a creation parameter here (a session is bound to its
            harness for life) — not a filter on the list below. -->
       <div class="mt-3">
         <p class="text-[10px] font-medium uppercase tracking-wide text-slate-400">New session</p>
         <div class="mt-1 flex items-end gap-1.5">
-          <FwbSelect
+          <fwb-select
             v-model="provider"
             :options="providerOptions"
             placeholder="Default harness"
             size="sm"
-            class="min-w-0 flex-1"
+            wrapper-class="min-w-0 flex-1"
             aria-label="Harness for the new session"
+            clearable
           />
-          <FwbButton size="sm" color="purple" :loading="busy" :disabled="busy" @click="onCreate">
+          <fwb-button size="sm" :loading="busy" :disabled="busy" @click="onCreate">
             Create
-          </FwbButton>
+          </fwb-button>
         </div>
       </div>
       <p v-if="actionError" class="mt-2 text-xs text-red-600">
@@ -76,15 +74,20 @@ function toggle(uri: string): void {
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto p-2">
-      <FwbAlert v-if="sessionsError" type="danger" class="mb-2 text-xs">
+      <fwb-alert
+        v-if="sessionsError"
+        type="danger"
+        border
+        class="mb-2 px-3 py-2 text-xs"
+      >
         <ErrorNote :error="sessionsError" />
-      </FwbAlert>
+      </fwb-alert>
 
       <div
         v-if="!sessionsLoaded && !sessions.length"
         class="flex items-center gap-2 px-2 py-6 text-slate-400"
       >
-        <FwbSpinner size="3" color="purple" />
+        <fwb-spinner size="3" />
         <p class="text-xs">Loading sessions…</p>
       </div>
       <p v-else-if="!sessions.length" class="px-3 py-6 text-center text-xs text-slate-400">

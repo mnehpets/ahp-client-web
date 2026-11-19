@@ -77,38 +77,39 @@ function onNumber(key: string, raw: string | number): void {
         {{ prop.description }}
       </p>
 
-      <FwbToggle
+      <fwb-toggle
         v-if="prop.type === 'boolean'"
-        class="mt-1.5"
+        wrapper-class="mt-1.5"
         size="sm"
         :model-value="Boolean(values[key] ?? prop.default ?? false)"
         @update:model-value="set(key, $event)"
       />
-      <FwbSelect
+      <fwb-select
         v-else-if="prop.enum?.length"
-        class="mt-1.5"
+        wrapper-class="mt-1.5"
         size="sm"
         :model-value="text(key, prop)"
+        @update:model-value="onEnum(key, prop, String($event))"
         :options="enumOptions(prop)"
         placeholder="Default"
-        @update:model-value="onEnum(key, prop, $event)"
+        clearable
       />
-      <FwbInput
+      <fwb-input
         v-else-if="prop.type === 'number'"
-        class="mt-1.5"
+        wrapper-class="mt-1.5"
         size="sm"
         type="number"
         :model-value="text(key, prop)"
         :disabled="prop.readOnly"
-        @update:model-value="onNumber(key, $event)"
+        @update:model-value="onNumber(key, String($event))"
       />
-      <FwbInput
+      <fwb-input
         v-else-if="prop.type === 'string'"
-        class="mt-1.5"
+        wrapper-class="mt-1.5"
         size="sm"
         :model-value="text(key, prop)"
         :disabled="prop.readOnly"
-        @update:model-value="set(key, $event)"
+        @update:model-value="set(key, String($event))"
       />
       <p v-else class="mt-1 text-[11px] text-slate-400">
         Structured values aren't editable here — defaults apply.

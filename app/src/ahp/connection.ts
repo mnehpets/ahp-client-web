@@ -30,9 +30,7 @@ export const ROOT_URI = 'ahp-root://' as const
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'error'
 
-export interface AhpClientStoreOptions {
-  /** Prefix for localStorage keys. `null` disables persistence (useful for embedders). */
-  storagePrefix?: string | null
+export interface ConnectionStoreOptions {
   /** Initial host URL shown on the connect form. */
   initialHostUrl?: string
   /** Initial client ID shown on the connect form. */
@@ -42,25 +40,17 @@ export interface AhpClientStoreOptions {
 /**
  * Create one connection store per AHP connection. The app root creates and
  * provides a single instance (`provideConnection`); an embedding host can
- * create several, each with its own scope and lifecycle.
+ * create several, each with its own scope and lifecycle. Persistence of the
+ * host URL and client ID is the embedder's concern — the store never touches
+ * localStorage.
  */
-export function createAhpClientStore(options: AhpClientStoreOptions = {}): AhpConnectionStore {
-  const storagePrefix = options.storagePrefix === undefined ? 'ahp-client' : options.storagePrefix
-
-  function readStored(key: string): string | null {
-    return storagePrefix === null ? null : localStorage.getItem(`${storagePrefix}.${key}`)
-  }
-
-  function writeStored(key: string, value: string): void {
-    if (storagePrefix !== null) localStorage.setItem(`${storagePrefix}.${key}`, value)
-  }
-
+export function createConnectionStore(options: ConnectionStoreOptions = {}): AhpConnectionStore {
   // ─── Reactive state ───────────────────────────────────────────────────────
 
   const status = ref<ConnectionStatus>('idle')
   const error = ref<DescribedError | null>(null)
-  const hostUrl = ref(options.initialHostUrl ?? readStored('hostUrl') ?? '')
-  const clientId = ref(options.initialClientId ?? readStored('clientId') ?? newClientId())
+  const hostUrl = ref(options.initialHostUrl ?? '')
+  const clientId = ref(options.initialClientId ?? newClientId())
   const initializeResult = shallowRef<InitializeResult | null>(null)
   const rootState = shallowRef<RootState>({ agents: [] })
 
@@ -84,6 +74,12 @@ export function createAhpClientStore(options: AhpClientStoreOptions = {}): AhpCo
   const chatChannels = new Map<string, ChatChannelStore>()
 
   let activeClient: AhpClient | null = null
+  /**
+   * Bumped on every connect()/disconnect(). An in-flight dial that is
+   * superseded (host URL changed, explicit disconnect) abandons itself
+   * instead of clobbering the newer connection state.
+   */
+  let connectEpoch = 0
 
   // ─── Connection lifecycle ─────────────────────────────────────────────────
 
@@ -98,8 +94,6 @@ export function createAhpClientStore(options: AhpClientStoreOptions = {}): AhpCo
       return
     }
     hostUrl.value = url
-    writeStored('hostUrl', url)
-    writeStored('clientId', clientId.value)
 
     status.value = 'connecting'
     error.value = null
@@ -108,10 +102,22 @@ export function createAhpClientStore(options: AhpClientStoreOptions = {}): AhpCo
     seenServerSeq.value = 0
     resetSessionState()
 
+    const epoch = ++connectEpoch
+
     try {
       const transport = await WebSocketTransport.connect(url)
       const client = new AhpClient(transport)
       client.connect()
+      if (epoch !== connectEpoch) {
+        // A newer connect()/disconnect() superseded this dial (e.g. the host
+        // URL changed while we were connecting) — abandon it.
+        try {
+          void client.shutdown()
+        } catch {
+          // Already closed.
+        }
+        return
+      }
       activeClient = client
 
       // Attach locally *before* the handshake round-trip: the URI is part of
@@ -134,14 +140,16 @@ export function createAhpClientStore(options: AhpClientStoreOptions = {}): AhpCo
       void consumeRootChannel(client, rootSub)
       void refreshSessions()
     } catch (e) {
+      if (epoch !== connectEpoch) return
       activeClient = null
       error.value = describeError(e)
       status.value = 'error'
     }
   }
 
-  /** Tear down the current connection (if any) and return to the connect screen. */
+  /** Tear down the current connection (if any) and return to the idle state. */
   function disconnect(): void {
+    connectEpoch++
     const client = activeClient
     activeClient = null
     status.value = 'idle'
@@ -394,7 +402,7 @@ function normalizeUrl(raw: string): string | null {
   }
 }
 
-function newClientId(): string {
+export function newClientId(): string {
   return `ahp-web-${crypto.randomUUID()}`
 }
 

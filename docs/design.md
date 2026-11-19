@@ -88,7 +88,7 @@ WebSocket ⇄ AHP client lib ⇄ per-channel reducer ⇄ Vue reactivity ⇄ comp
 - Snapshot + `fromSeq` replay covers reconnect gaps.
 
 Decision: plain state, **instance-scoped** — no pinia, no module-level
-singletons. `createAhpClientStore()` (`app/src/ahp/connection.ts`) builds one
+singletons. `createConnectionStore()` (`app/src/ahp/connection.ts`) builds one
 store per connection; the app root provides it (`provideConnection`) and
 composables (`useConnection`, `useRootChannel`) inject it. An embedding host
 can mount several stores, each with its own scope and lifecycle.

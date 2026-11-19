@@ -169,11 +169,12 @@ function contentSummary(item: ToolResultContent): string {
     >
 
     <!-- Complete input (or editable draft before approval) -->
-    <FwbTextarea
+    <fwb-textarea
       v-if="editableInput !== null && canConfirm"
       v-model="inputDraft"
       :rows="4"
-      class="mt-1.5 font-mono text-xs"
+      wrapper-class="mt-1.5"
+      textarea-class="font-mono text-xs"
     />
     <pre
       v-else-if="toolInput"
@@ -184,19 +185,19 @@ function contentSummary(item: ToolResultContent): string {
     <!-- Confirmation: server-provided options replace plain approve/deny -->
     <div v-if="canConfirm" class="mt-2 flex flex-wrap items-center gap-2">
       <template v-if="options.length">
-        <FwbButton
+        <fwb-button
           v-for="option in options"
           :key="option.id"
-          size="xs"
+          size="sm"
           color="alternative"
           @click="choose(option)"
         >
           {{ option.label }}
-        </FwbButton>
+        </fwb-button>
       </template>
       <template v-else>
-        <FwbButton size="xs" color="purple" @click="approve()">Approve</FwbButton>
-        <FwbButton size="xs" color="red" outline @click="deny()">Deny</FwbButton>
+        <fwb-button size="sm" @click="approve()">Approve</fwb-button>
+        <fwb-button size="sm" color="red" outline @click="deny()">Deny</fwb-button>
       </template>
       <span v-if="inputEdited" class="text-[10px] text-slate-400">edited input will be sent</span>
     </div>
@@ -210,21 +211,20 @@ function contentSummary(item: ToolResultContent): string {
 
     <!-- Result confirmation gate -->
     <div v-if="canConfirmResult" class="mt-2 flex flex-wrap items-center gap-2">
-      <FwbButton
-        size="xs"
-        color="purple"
+      <fwb-button
+        size="sm"
         @click="actions?.confirmToolResult(turnId, toolCall.toolCallId, true)"
       >
         Accept result
-      </FwbButton>
-      <FwbButton
-        size="xs"
+      </fwb-button>
+      <fwb-button
+        size="sm"
         color="red"
         outline
         @click="actions?.confirmToolResult(turnId, toolCall.toolCallId, false)"
       >
         Reject result
-      </FwbButton>
+      </fwb-button>
     </div>
 
     <p v-if="riskLine" class="mt-1.5 text-xs text-slate-500">{{ riskLine }}</p>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { FwbAlert } from 'flowbite-vue'
 import type {
   ActiveTurn,
   ChatInputRequest,
@@ -178,14 +179,16 @@ const metaParts = computed(() => {
           :writable="active === true && writable === true"
         />
 
-        <div v-else-if="row.kind === 'error'" class="rounded-xl border border-red-300 bg-red-50 px-3 py-2">
-          <p class="text-xs font-medium text-red-700">
-            Error<template v-if="row.resumable"> · resumable</template>
-          </p>
-          <p class="mt-1.5 text-sm text-red-800">
+        <fwb-alert v-else-if="row.kind === 'error'" type="danger" border class="px-3 py-2">
+          <template #title>
+            <p class="text-xs font-medium">
+              Error<template v-if="row.resumable"> · resumable</template>
+            </p>
+          </template>
+          <p class="mt-1.5 text-sm">
             <ErrorNote :error="row.error" />
           </p>
-        </div>
+        </fwb-alert>
 
         <div v-else-if="row.kind === 'contentRef'" class="rounded-lg bg-slate-50 px-3 py-1.5">
           <p class="text-xs font-medium text-slate-500">contentRef</p>

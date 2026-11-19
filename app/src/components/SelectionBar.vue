@@ -99,45 +99,43 @@ function onAgent(raw: string): void {
     v-if="modelOptions.length || agentOptionsList.length"
     class="mb-2 flex flex-wrap items-center gap-2"
   >
-    <FwbSelect
+    <fwb-select
       v-if="modelOptions.length"
       :model-value="effectiveModelId"
       :options="modelOptions"
       placeholder="Default model"
       size="sm"
-      class="w-44"
+      wrapper-class="w-44"
       aria-label="Model"
       :disabled="disabled || !!pinnedModelId"
-      @update:model-value="onModel"
+      @update:model-value="onModel(String($event))"
+      clearable
     />
-    <FwbButton
-      v-if="hasConfig"
-      size="xs"
-      color="alternative"
-      :disabled="disabled"
-      @click="openOptions"
-    >
+    <fwb-button v-if="hasConfig" size="sm" color="alternative" :disabled="disabled" @click="openOptions">
       Options
-    </FwbButton>
-    <FwbSelect
+    </fwb-button>
+    <fwb-select
       v-if="agentOptionsList.length"
       :model-value="agentSelection?.uri ?? ''"
       :options="agentOptionsList"
       placeholder="Default agent"
       size="sm"
-      class="w-40"
+      wrapper-class="w-40"
       aria-label="Agent"
       :disabled="disabled"
-      @update:model-value="onAgent"
+      @update:model-value="onAgent(String($event))"
+      clearable
     />
     <span v-if="pinnedModelId" class="text-[10px] text-slate-400">model pinned by agent</span>
   </div>
 
-  <FwbModal
+  <fwb-modal
     v-if="optionsOpen"
-    size="md"
+    size="lg"
+    focus-trap
+    header-class="border-b border-slate-200 px-5 py-3"
+    body-class="px-5 py-4"
     @close="optionsOpen = false"
-    @click:outside="optionsOpen = false"
   >
     <template #header>
       <h2 class="text-sm font-semibold text-slate-900">
@@ -152,8 +150,8 @@ function onAgent(raw: string): void {
         @update:values="configDraft = $event"
       />
       <div class="mt-4 flex justify-end">
-        <FwbButton size="sm" color="purple" @click="applyConfig">Apply</FwbButton>
+        <fwb-button size="sm" @click="applyConfig">Apply</fwb-button>
       </div>
     </template>
-  </FwbModal>
+  </fwb-modal>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FwbButton, FwbToggle } from 'flowbite-vue'
+import { FwbAlert, FwbButton, FwbToggle } from 'flowbite-vue'
 import type { SessionState, SessionSummary } from '@microsoft/agent-host-protocol'
 import { describeErrorInfo } from '../ahp/errors'
 import {
@@ -45,13 +45,12 @@ function chatName(uri: string): string {
 
 <template>
   <div class="p-4">
-    <div
-      v-if="creationError"
-      class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
-    >
-      <p class="font-medium">Creation failed</p>
+    <fwb-alert v-if="creationError" type="danger" border class="px-3 py-2 text-xs">
+      <template #title>
+        <p class="font-medium">Creation failed</p>
+      </template>
       <p class="mt-1"><ErrorNote :error="creationError" /></p>
-    </div>
+    </fwb-alert>
 
     <div class="mt-3 flex items-center gap-2 text-xs">
       <span class="font-medium text-slate-700">{{ summary.provider }}</span>
@@ -104,7 +103,7 @@ function chatName(uri: string): string {
             <span class="text-[10px] uppercase tracking-wide text-slate-400">
               {{ customizationTypeLabel(top.type) }}
             </span>
-            <FwbToggle
+            <fwb-toggle
               size="sm"
               :model-value="customizationEnabled(top)"
               @update:model-value="emit('toggleCustomization', top.id)"
@@ -119,7 +118,7 @@ function chatName(uri: string): string {
               <span class="text-[10px] uppercase tracking-wide text-slate-400">
                 {{ customizationTypeLabel(child.type) }}
               </span>
-              <FwbToggle
+              <fwb-toggle
                 size="sm"
                 :model-value="customizationEnabled(child)"
                 @update:model-value="emit('toggleCustomization', child.id)"
@@ -157,9 +156,9 @@ function chatName(uri: string): string {
     </div>
 
     <div class="mt-5 border-t border-slate-100 pt-3">
-      <FwbButton size="xs" color="red" outline :loading="disposing" @click="emit('dispose')">
+      <fwb-button size="sm" color="red" outline :loading="disposing" @click="emit('dispose')">
         Dispose session
-      </FwbButton>
+      </fwb-button>
     </div>
   </div>
 </template>

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AHP Client example</title>
+
+    <!-- Bundled library styles (Flowbite Vue + Tailwind utilities). -->
+    <link rel="stylesheet" href="/gen/ahp-client/ahp-client.css">
+
+    <!-- vue is provided by the consumer as a global/ESM via importmap. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "vue": "https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js"
+        }
+      }
+    </script>
+
+    <style>
+      body { margin: 0; font-family: system-ui, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <script type="module">
+// Import the built library artifact (run `pnpm build` first). vue is resolved
+// from the importmap above; the library declares it as external.
+import { createApp } from 'vue'
+import { plugin } from '/gen/ahp-client/ahp-client.js'
+
+// Static-page embed: no app shell, no storage plumbing. The wrapper owns the
+// server URL and client ID (persisted under its storagePrefix) and renders the edit header;
+// the inner <ahp-client> is a pure view over the URL it is given.
+const app = createApp({
+  template: `<ahp-client-stored style="height:100vh" />`,
+})
+app.use(plugin)
+app.mount('#app')
+    </script>
+  </body>
+</html>

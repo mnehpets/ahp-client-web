@@ -1,14 +1,96 @@
-@import 'tailwindcss';
+/*
+ * Library stylesheet — everything is scoped to the widget.
+ *
+ * `theme(inline)` bakes Tailwind's theme values directly into the generated
+ * utilities, so no theme variables are published globally and the host
+ * page's own fonts/colors are untouched. The utilities are imported inside
+ * .ahp-scope, which scopes every generated rule to the component subtree.
+ * Scoped selectors are descendant-based, so the root element's own
+ * layout/colors use literal values in the .ahp-scope rule below.
+ */
+@import 'tailwindcss/theme.css' theme(inline);
 
 /*
- * Global base styles only — rules that target html/body/:root cannot be
- * scoped to an SFC. Everything else is Tailwind utilities in templates or
- * scoped styles inside the owning component.
+ * Flowbite Vue. `tailwind.css` only points Tailwind at the components' class
+ * names (so their utilities land inside .ahp-scope below); `index.css` is the
+ * components' own CSS. Never import `standalone.css`: it carries preflight.
  */
-:root {
-  color-scheme: light;
+@import 'flowbite-vue/tailwind.css';
+@import 'flowbite-vue/index.css';
+
+/* The widget is light-only: without this, Flowbite's `dark:` classes follow
+ * the OS setting. */
+@custom-variant dark (&:where(.ahp-dark, .ahp-dark *));
+
+/*
+ * Minimal replacement for the Tailwind preflight we no longer ship: without
+ * it, browser-default margins, list markers, content-box sizing and form
+ * fonts leak into the widget's utility-driven layout. Layered + :where()
+ * so any utility overrides it, while it still beats browser defaults.
+ */
+@layer ahp-base {
+  .ahp-scope,
+  .ahp-scope :where(*) {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  /* Flowbite's switch knob is a ::after sized for border-box. */
+  .ahp-scope :where(*)::before,
+  .ahp-scope :where(*)::after {
+    box-sizing: border-box;
+  }
+  .ahp-scope :where(ul, ol, menu) {
+    list-style: none;
+  }
+  .ahp-scope :where(h1, h2, h3, h4, h5, h6) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  .ahp-scope :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+  }
 }
 
-body {
-  @apply bg-slate-50;
+/*
+ * Flowbite assumes preflight on form controls. Deliberately unlayered:
+ * `.ahp-scope :where()` beats a host page's element rules (`button {…}`) and
+ * still loses to the scoped utilities. Only `background-color` is reset, so
+ * the checkbox's checkmark image (in a lower layer) survives.
+ */
+.ahp-scope :where(button, input, select, textarea) {
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+/*
+ * Flowbite ships the checkbox tick in a CSS layer, where a host page's
+ * `input { background: … }` erases it. Restated here, unlayered.
+ */
+@media not (forced-colors: active) {
+  .ahp-scope .fwb-checkbox:checked {
+    background: currentColor
+      url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24'%3e%3cpath stroke='white' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M5 11.917 9.724 16.5 19 7.5'/%3e%3c/svg%3e")
+      center / 0.75em no-repeat;
+  }
+}
+
+.ahp-scope {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background-color: oklch(98.4% 0.003 247.858); /* slate-50 */
+  color: oklch(27.9% 0.041 260.031); /* slate-900 */
+  -webkit-font-smoothing: antialiased;
+}
+
+.ahp-scope {
+  @import 'tailwindcss/utilities.css';
 }

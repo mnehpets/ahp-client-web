@@ -229,27 +229,28 @@ function displayValue(q: ChatInputQuestion, answer: ChatInputAnswer): string {
         <p class="mt-0.5 text-xs text-slate-600">{{ q.message }}</p>
 
         <template v-if="open">
-          <FwbToggle
+          <fwb-toggle
             v-if="String(q.kind) === 'boolean'"
-            class="mt-1"
+            wrapper-class="mt-1"
             size="sm"
             :model-value="boolValue(q)"
             @update:model-value="setScalar(q, $event === true)"
           />
-          <FwbSelect
+          <fwb-select
             v-else-if="String(q.kind) === 'single-select'"
-            class="mt-1"
+            wrapper-class="mt-1"
             size="sm"
             :model-value="selected(q)"
+            @update:model-value="setSelected(q, String($event))"
             :options="selectOptions(q)"
             placeholder="Choose…"
-            @update:model-value="setSelected(q, $event)"
+            clearable
           />
           <div
             v-else-if="String(q.kind) === 'multi-select'"
             class="mt-1 flex flex-wrap gap-x-4 gap-y-1"
           >
-            <FwbCheckbox
+            <fwb-checkbox
               v-for="opt in multiOptions(q)"
               :key="opt.id"
               :label="opt.label"
@@ -257,13 +258,13 @@ function displayValue(q: ChatInputQuestion, answer: ChatInputAnswer): string {
               @update:model-value="toggleMulti(q, opt.id, $event === true)"
             />
           </div>
-          <FwbInput
+          <fwb-input
             v-else
-            class="mt-1"
+            wrapper-class="mt-1"
             size="sm"
             :type="numberKind(q) ? 'number' : 'text'"
-            :model-value="textValue(q)"
-            @update:model-value="setScalar(q, $event)"
+            :model-value="String(textValue(q))"
+            @update:model-value="setScalar(q, String($event))"
           />
         </template>
         <p v-else-if="request.answers?.[q.id]" class="mt-1 text-sm text-slate-800">
@@ -275,11 +276,11 @@ function displayValue(q: ChatInputQuestion, answer: ChatInputAnswer): string {
 
     <!-- Submission -->
     <div v-if="open" class="mt-3 flex flex-wrap items-center gap-2">
-      <FwbButton size="xs" color="purple" :disabled="missingRequired" @click="submit('accept')">
+      <fwb-button size="sm" :disabled="missingRequired" @click="submit('accept')">
         Accept
-      </FwbButton>
-      <FwbButton size="xs" color="alternative" @click="submit('decline')">Decline</FwbButton>
-      <FwbButton size="xs" color="alternative" @click="submit('cancel')">Cancel</FwbButton>
+      </fwb-button>
+      <fwb-button size="sm" color="alternative" @click="submit('decline')">Decline</fwb-button>
+      <fwb-button size="sm" color="alternative" @click="submit('cancel')">Cancel</fwb-button>
     </div>
   </div>
 </template>

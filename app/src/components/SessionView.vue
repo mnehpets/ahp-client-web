@@ -139,7 +139,7 @@ async function onDispose(): Promise<void> {
       v-else-if="channelStatus === 'loading'"
       class="flex flex-1 items-center justify-center gap-3 text-slate-500"
     >
-      <FwbSpinner size="6" color="purple" />
+      <fwb-spinner size="6" />
       <p class="text-sm">Opening the session…</p>
     </div>
 
@@ -166,12 +166,13 @@ async function onDispose(): Promise<void> {
           </p>
         </div>
 
-        <FwbSelect
+        <fwb-select
           v-if="chatOptions.length"
           v-model="selectedChatUri"
           :options="chatOptions"
+          placeholder="Choose…"
           size="sm"
-          class="w-44"
+          wrapper-class="w-44"
           aria-label="Chat"
         />
       </header>

@@ -1,0 +1,20 @@
+/* Dev-harness-only styles: full Tailwind (incl. preflight) plus the global
+ * base rules that the library stylesheet deliberately leaves out. */
+@import 'tailwindcss';
+/* For the harness's own header, which sits outside .ahp-scope. */
+@import 'flowbite-vue/tailwind.css';
+@custom-variant dark (&:where(.ahp-dark, .ahp-dark *));
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50;
+}
+
+/* Bare-mounted component pages need a sized root. */
+#app {
+  height: 100vh;
+}
+

@@ -138,7 +138,7 @@ async function onLoadOlder(): Promise<void> {
       v-if="channel.status.value === 'loading'"
       class="flex flex-1 items-center justify-center gap-3 text-slate-500"
     >
-      <FwbSpinner size="4" color="purple" />
+      <fwb-spinner size="4" />
       <p class="text-sm">Opening the chat…</p>
     </div>
     <div
@@ -154,21 +154,26 @@ async function onLoadOlder(): Promise<void> {
     </div>
 
     <template v-else-if="state">
-      <FwbAlert v-if="channel.actionError.value" type="danger" class="m-3 shrink-0 text-xs">
+      <fwb-alert
+        v-if="channel.actionError.value"
+        type="danger"
+        border
+        class="m-3 shrink-0 px-3 py-2 text-xs"
+      >
         <ErrorNote :error="channel.actionError.value" />
-      </FwbAlert>
+      </fwb-alert>
 
       <!-- Transcript -->
       <div ref="transcriptEl" class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <div v-if="state.turnsNextCursor" class="mb-3 text-center">
-          <FwbButton
-            size="xs"
+          <fwb-button
+            size="sm"
             color="alternative"
             :loading="channel.loadingOlder.value"
             @click="onLoadOlder"
           >
             Load older turns
-          </FwbButton>
+          </fwb-button>
         </div>
 
         <div class="mx-auto max-w-3xl space-y-3">
@@ -206,9 +211,9 @@ async function onLoadOlder(): Promise<void> {
             steering
           </span>
           <p class="flex-1 whitespace-pre-wrap text-xs text-slate-700">{{ steering.message.text }}</p>
-          <FwbButton size="xs" color="alternative" @click="channel.removePending('steering', steering.id)">
+          <fwb-button size="sm" color="alternative" @click="channel.removePending('steering', steering.id)">
             ✕
-          </FwbButton>
+          </fwb-button>
         </div>
         <div
           v-for="entry in queued"
@@ -219,9 +224,9 @@ async function onLoadOlder(): Promise<void> {
             queued
           </span>
           <p class="flex-1 whitespace-pre-wrap text-xs text-slate-700">{{ entry.message.text }}</p>
-          <FwbButton size="xs" color="alternative" @click="channel.removePending('queued', entry.id)">
+          <fwb-button size="sm" color="alternative" @click="channel.removePending('queued', entry.id)">
             ✕
-          </FwbButton>
+          </fwb-button>
         </div>
       </div>
 
@@ -244,10 +249,10 @@ async function onLoadOlder(): Promise<void> {
             @keydown="onKeydown"
           />
           <div class="mt-2 flex flex-wrap items-center gap-2">
-            <FwbButton size="sm" color="purple" :disabled="!interactive" @click="onSubmit">
+            <fwb-button size="sm" :disabled="!interactive" @click="onSubmit">
               {{ hasActiveTurn ? 'Queue message' : 'Send' }}
-            </FwbButton>
-            <FwbButton
+            </fwb-button>
+            <fwb-button
               v-if="hasActiveTurn"
               size="sm"
               color="alternative"
@@ -255,19 +260,18 @@ async function onLoadOlder(): Promise<void> {
               @click="onSteer"
             >
               Steer
-            </FwbButton>
-            <FwbButton v-if="hasActiveTurn" size="sm" color="red" outline @click="channel.cancelTurn()">
+            </fwb-button>
+            <fwb-button v-if="hasActiveTurn" size="sm" color="red" outline @click="channel.cancelTurn()">
               Cancel turn
-            </FwbButton>
-            <FwbButton
+            </fwb-button>
+            <fwb-button
               v-if="resumable && !hasActiveTurn"
               size="sm"
-              color="yellow"
-              outline
+              color="alternative"
               @click="channel.resumeTurn()"
             >
               Resume turn
-            </FwbButton>
+            </fwb-button>
             <span v-if="channel.pendingSends.value" class="text-xs text-slate-400">sending…</span>
             <span v-if="!interactive" class="text-xs text-slate-400">
               {{ String(state.interactivity ?? 'read-only') === 'hidden' ? 'Hidden chat' : 'Read-only chat' }}
