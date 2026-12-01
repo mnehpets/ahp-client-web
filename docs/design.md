@@ -156,6 +156,9 @@ Render the spec's status machine:
   `reason: 'denied'`. Only the **active** turn accepts these — the reducer
   ignores tool-call actions targeting completed turns, so history renders
   read-only.
+- `interactivity: 'read-only'` only disables *sending messages*: confirmations,
+  result confirmations and input requests on the live turn stay answerable (tool-
+  spawned subagent chats block on them). `hidden` chats offer neither.
 - Unrecognized client-tool call → `chat/toolCallConfirmed { approved: false, reason: 'denied' }`.
 
 ### Input requests (elicitation)

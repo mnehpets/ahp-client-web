@@ -28,7 +28,7 @@ const props = defineProps<{
   active?: boolean
   /** Write path for approvals/answers; offered only on the live turn. */
   actions?: ChatWriteActions
-  /** Live turn on a writable channel: confirmation/answer UI is interactive. */
+  /** The user may answer this live turn: confirmation/answer UI is interactive. */
   writable?: boolean
   /** Custom-agent display names (`AgentSelection.uri` → name) for the meta line. */
   agentNames?: Record<string, string>

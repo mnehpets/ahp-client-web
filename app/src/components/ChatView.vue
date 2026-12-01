@@ -32,10 +32,17 @@ const hasActiveTurn = computed(() => state.value?.activeTurn !== undefined)
 const resumable = computed(() => (state.value ? resumableTurn(state.value) : null))
 const steering = computed(() => state.value?.steeringMessage ?? null)
 const queued = computed(() => state.value?.queuedMessages ?? [])
-const interactive = computed(() => {
-  const mode = String(state.value?.interactivity ?? props.chat.interactivity ?? 'full')
-  return mode === 'full' && channel.status.value === 'open'
-})
+const mode = computed(() =>
+  String(state.value?.interactivity ?? props.chat.interactivity ?? 'full'),
+)
+/** The user may send messages (composer, steering, queueing). */
+const interactive = computed(() => mode.value === 'full' && channel.status.value === 'open')
+/**
+ * The user may answer what the agent is blocked on (tool confirmations, input
+ * requests). Wider than `interactive`: `read-only` only rules out sending
+ * messages, and a tool-spawned worker chat would otherwise hang unanswered.
+ */
+const answerable = computed(() => mode.value !== 'hidden' && channel.status.value === 'open')
 
 // ─── Composer (local text + per-message selection; synced as `chat/draftChanged`) ─
 
@@ -188,7 +195,7 @@ async function onLoadOlder(): Promise<void> {
             :key="state.activeTurn.id"
             :turn="state.activeTurn"
             :actions="channel"
-            :writable="interactive"
+            :writable="answerable"
             :agent-names="agentNames"
             active
           />

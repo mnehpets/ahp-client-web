@@ -19,7 +19,7 @@ const props = defineProps<{
   toolCall: ToolCallState
   turnId: string
   actions?: ChatWriteActions
-  /** Live turn + writable channel: approvals are offered. */
+  /** Live turn the user may answer (includes read-only chats): approvals are offered. */
   writable?: boolean
 }>()
 
