@@ -9,7 +9,11 @@ is needed. The client itself is in the form of one of two Vue 3 components,
 
 ## Live demo
 
-I'll put a live demo URL here when I get roundtuit.
+Test out the client at <https://mnehpets.github.io/ahp-client-web/>.
+
+Note: because the live demo is hosted on an HTTPS site, the AHP server either
+needs to be on localhost (`ws://localhost:<port>`) or use secure WebSockets
+(`wss://<host>`).
 
 ## Status
 
