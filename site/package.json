@@ -1,0 +1,26 @@
+{
+  "name": "ahp-client-site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter ahp-client build && vite",
+    "build": "pnpm --filter ahp-client build && vue-tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "ahp-client": "workspace:*",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@iconify-json/mdi": "^1.2.3",
+    "@iconify/tailwind4": "^1.2.3",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.6.11",
+    "@vitejs/plugin-vue": "^6.0.9",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.0",
+    "vite": "^8.0.0",
+    "vue-tsc": "^3.3.11"
+  }
+}

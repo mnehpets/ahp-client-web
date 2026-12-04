@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AHP Web Client</title>
+    <meta
+      name="description"
+      content="A Vue 3 component and web client for the Agent Host Protocol (AHP): drive coding harnesses from the browser."
+    />
+    <link rel="icon" type="image/svg+xml" href="./pdlogo.svg" />
+    <link rel="apple-touch-icon" href="./pdlogo-180.png" />
+    <link rel="stylesheet" href="./src/site.css" />
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <header class="border-b border-gray-200 bg-white">
+      <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
+        <a href="./" class="flex items-center gap-3 text-xl font-bold">
+          <img src="./pdlogo.svg" alt="" class="h-8 w-auto" />
+          AHP web client
+        </a>
+        <a
+          href="https://github.com/mnehpets/ahp-client-web"
+          class="text-gray-600 hover:text-gray-900"
+          aria-label="GitHub repository"
+        >
+          <span class="icon-[mdi--github] block size-6" aria-hidden="true"></span>
+        </a>
+      </div>
+    </header>
+    <main class="mx-auto w-full max-w-3xl flex-1 px-4 py-16">
+      <h1 class="text-4xl font-bold tracking-tight">AHP Web Client</h1>
+      <p class="mt-4 text-lg text-gray-600">
+        A Vue 3 component + plugin for the
+        <a class="text-blue-700 underline" href="https://microsoft.github.io/agent-host-protocol/"
+          >Agent Host Protocol</a
+        >
+        (AHP) — drive coding harnesses (Claude, opencode, pi, …) from the browser.
+      </p>
+      <p class="mt-4 text-gray-600">
+        The <code class="font-mono text-sm">&lt;ahp-client&gt;</code> component connects to an AHP host over
+        WebSocket and renders its agent sessions.
+      </p>
+      <div class="mt-8">
+        <a
+          href="./u/"
+          class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-800 focus:ring-4 focus:ring-blue-300 focus:outline-none"
+          >Open the client</a
+        >
+      </div>
+
+      <p class="mt-12 text-gray-600">
+        Instructions and current status are in the
+        <a class="text-blue-700 underline" href="https://github.com/mnehpets/ahp-client-web">repository</a>.
+      </p>
+    </main>
+    <footer class="border-t border-gray-200 bg-white">
+      <div class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 text-sm text-gray-600">
+        <span>MIT licensed</span>
+        <a
+          href="https://github.com/mnehpets/ahp-client-web"
+          class="hover:text-gray-900"
+          aria-label="GitHub repository"
+        >
+          <span class="icon-[mdi--github] block size-5" aria-hidden="true"></span>
+        </a>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+/* Landing page styles: plain Tailwind (with preflight), default Flowbite-style
+ * palette. The embedded client page does not load this file. */
+@import 'tailwindcss';
+@plugin '@iconify/tailwind4';
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-white text-gray-900 antialiased;
+}
