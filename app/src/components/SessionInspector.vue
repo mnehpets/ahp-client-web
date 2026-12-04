@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FwbAlert, FwbButton, FwbToggle } from 'flowbite-vue'
+import { FwbAlert, FwbToggle } from 'flowbite-vue'
 import type { SessionState, SessionSummary } from '@microsoft/agent-host-protocol'
 import { describeErrorInfo } from '../ahp/errors'
 import {
@@ -18,9 +18,8 @@ import ErrorNote from './ErrorNote.vue'
 const props = defineProps<{
   summary: SessionSummary
   state: SessionState
-  disposing?: boolean
 }>()
-const emit = defineEmits<{ dispose: []; toggleCustomization: [id: string] }>()
+const emit = defineEmits<{ toggleCustomization: [id: string] }>()
 
 const lifecycleBadge = computed(() => {
   const label = sessionLifecycleLabel(props.state.lifecycle)
@@ -60,6 +59,14 @@ function chatName(uri: string): string {
     </div>
 
     <dl class="mt-4 space-y-2.5 text-xs">
+      <div>
+        <dt class="text-[10px] uppercase tracking-wide text-slate-400">Session ID</dt>
+        <dd class="mt-0.5">
+          <code class="select-all break-all rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700"
+            >{{ summary.resource }}</code
+          >
+        </dd>
+      </div>
       <div>
         <dt class="text-[10px] uppercase tracking-wide text-slate-400">Created</dt>
         <dd class="text-slate-700">{{ formatTimestamp(summary.createdAt) }}</dd>
@@ -153,12 +160,6 @@ function chatName(uri: string): string {
         </li>
       </ul>
       <p v-else class="mt-1.5 text-xs text-slate-400">Nothing is blocking this session.</p>
-    </div>
-
-    <div class="mt-5 border-t border-slate-100 pt-3">
-      <fwb-button size="sm" color="red" outline :loading="disposing" @click="emit('dispose')">
-        Dispose session
-      </fwb-button>
     </div>
   </div>
 </template>

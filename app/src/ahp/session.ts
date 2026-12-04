@@ -193,9 +193,9 @@ export interface AgentOption {
 }
 
 /** The session's custom agents (`AgentCustomization` children) for pickers/labels. */
-export function agentOptions(state: SessionState): AgentOption[] {
+export function agentOptions(source: { customizations?: Customization[] }): AgentOption[] {
   const out: AgentOption[] = []
-  for (const top of state.customizations ?? []) {
+  for (const top of source.customizations ?? []) {
     for (const child of childrenOf(top)) {
       if (String(child.type) !== 'agent') continue
       const agent = child as AgentCustomization

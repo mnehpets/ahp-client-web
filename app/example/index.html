@@ -30,9 +30,9 @@
 import { createApp } from 'vue'
 import { plugin } from '/gen/ahp-client/ahp-client.js'
 
-// Static-page embed: no app shell, no storage plumbing. The wrapper owns the
-// server URL and client ID (persisted under its storagePrefix) and renders the edit header;
-// the inner <ahp-client> is a pure view over the URL it is given.
+// Static-page embed: no app shell, no storage plumbing.
+// <ahp-client-stored> saves the server URL and client ID under its
+// storagePrefix. The URL is edited in the status bar at the top of the client.
 const app = createApp({
   template: `<ahp-client-stored style="height:100vh" />`,
 })

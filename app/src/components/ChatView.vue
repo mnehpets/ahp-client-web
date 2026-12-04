@@ -13,13 +13,17 @@ import { useConnection } from '../composables/useConnection'
 import ChatTurn from './ChatTurn.vue'
 import ErrorNote from './ErrorNote.vue'
 import SelectionBar from './SelectionBar.vue'
+import type { FirstMessage } from './NewSessionView.vue'
 
 const props = defineProps<{
   uri: string
   chat: ChatSummary
   models: SessionModelInfo[]
   agents: AgentOption[]
+  /** Written in the new-session view; sent once, as soon as this chat is open. */
+  firstMessage?: FirstMessage | null
 }>()
+const emit = defineEmits<{ firstMessageSent: [] }>()
 
 // Channel view: this component owns one `ahp-chat:` subscription.
 const connection = useConnection()
@@ -71,6 +75,20 @@ watch(
       agentSelection.value = seeded.agent ?? null
       draftSeeded = true
     }
+  },
+  { immediate: true },
+)
+
+// A session created from the new-session view: its first message was composed
+// before the chat existed, so it is sent here the moment the channel is open.
+let firstSent = false
+watch(
+  [() => props.firstMessage, interactive],
+  ([first, ready]) => {
+    if (!first || !ready || firstSent) return
+    firstSent = true
+    channel.sendMessage(first.text, first.selection)
+    emit('firstMessageSent')
   },
   { immediate: true },
 )

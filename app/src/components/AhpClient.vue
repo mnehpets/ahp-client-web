@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { FwbAlert, FwbButton, FwbModal, FwbSpinner } from 'flowbite-vue'
+import { FwbAlert, FwbButton, FwbInput, FwbModal, FwbSpinner } from 'flowbite-vue'
 import SessionsSidebar from './SessionsSidebar.vue'
 import SessionView from './SessionView.vue'
+import NewSessionView, { type FirstMessage } from './NewSessionView.vue'
 import CapabilitiesPanel from './CapabilitiesPanel.vue'
 import HarnessCatalogue from './HarnessCatalogue.vue'
 import ErrorNote from './ErrorNote.vue'
 import { createConnectionStore, type ConnectionStatus } from '../ahp/connection'
+import { maskHostUrl } from '../lib/format'
 import { provideConnection } from '../composables/useConnection'
 
 /**
@@ -30,6 +32,8 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
+  /** The user committed a different server URL (v-model:host-url). */
+  'update:hostUrl': [url: string]
   'status-change': [status: ConnectionStatus]
   connected: []
   disconnected: []
@@ -54,6 +58,22 @@ const connected = computed(() => status.value === 'connected')
 
 /** The session open in the workbench (chat-first workspace). */
 const selectedSessionUri = ref<string | null>(null)
+/** Workspace mode: a blank, not-yet-created session is being composed. */
+const creatingSession = ref(false)
+/** First message of a just-created session, waiting for its chat to send it. */
+const firstMessage = ref<FirstMessage | null>(null)
+
+function onSelect(uri: string | null): void {
+  creatingSession.value = false
+  firstMessage.value = null
+  selectedSessionUri.value = uri
+}
+
+function onCreated(uri: string, first: FirstMessage): void {
+  creatingSession.value = false
+  firstMessage.value = first
+  selectedSessionUri.value = uri
+}
 
 // Session URIs are host-specific — a selection must not survive a disconnect
 // (the next connection may be a different host entirely).
@@ -63,6 +83,8 @@ watch(status, (s, prev) => {
   if (prev === 'connected' && s !== 'connected') {
     emit('disconnected')
     selectedSessionUri.value = null
+    creatingSession.value = false
+    firstMessage.value = null
   }
 })
 
@@ -94,6 +116,39 @@ onBeforeUnmount(() => {
   disconnect()
 })
 
+// ─── Host status bar ────────────────────────────────────────────────────────
+
+/**
+ * The URL being edited while not connected. Committing it (Enter, or the
+ * connect button) reports it through `update:hostUrl` and dials it.
+ */
+const urlDraft = ref(props.hostUrl ?? '')
+watch(
+  () => props.hostUrl,
+  (url) => {
+    urlDraft.value = url ?? ''
+  },
+)
+
+function connectToDraft(): void {
+  const url = urlDraft.value.trim()
+  if (!url) return
+  emit('update:hostUrl', url)
+  // The parent may not follow the event; the connection must not depend on it.
+  if (url !== hostUrl.value) {
+    disconnect()
+    hostUrl.value = url
+  }
+  void connect()
+}
+
+const statusLabel = computed(() => {
+  if (connected.value) return { text: 'Connected', color: 'text-emerald-600' }
+  if (status.value === 'connecting') return { text: 'Connecting…', color: 'text-amber-600' }
+  if (error.value) return { text: 'Connection failed', color: 'text-red-600' }
+  return { text: 'Disconnected', color: 'text-slate-500' }
+})
+
 /** Host-level info (capabilities, harnesses) — rarely needed, shown in a modal. */
 const hostModalOpen = ref(false)
 
@@ -108,30 +163,88 @@ defineExpose({
        the .ahp-scope rule in style.css (scoped utilities can't style the
        root element itself). -->
   <div class="ahp-scope">
-    <!-- Connected: toolbar + workspace -->
-    <template v-if="connected">
-      <header class="flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 py-2">
-        <span class="flex items-center gap-1.5 text-xs text-slate-500">
-          <span class="h-2 w-2 rounded-full bg-emerald-500" />
-          connected
+    <!-- Host status bar: always present. The URL is only editable while there
+         is no connection; its query (often the access token) is never shown. -->
+    <header
+      class="flex shrink-0 items-center justify-end gap-3 border-b border-slate-200 bg-white px-4 py-2"
+    >
+      <span
+        v-if="connected || status === 'connecting'"
+        class="min-w-0 truncate text-xs"
+        :class="statusLabel.color"
+        :title="maskHostUrl(hostUrl)"
+      >
+        <span class="font-medium">{{ statusLabel.text }}</span>
+        <span class="ml-2 font-mono text-[11px] opacity-80">{{ maskHostUrl(hostUrl) }}</span>
+      </span>
+      <template v-else>
+        <span class="shrink-0 text-xs font-medium" :class="statusLabel.color">
+          {{ statusLabel.text }}
         </span>
-        <span class="truncate font-mono text-[11px] text-slate-400">{{ hostUrl }}</span>
-        <div class="ml-auto flex items-center gap-2">
-          <fwb-button size="sm" color="alternative" @click="hostModalOpen = true">Host</fwb-button>
-          <fwb-button size="sm" color="alternative" @click="disconnect">Disconnect</fwb-button>
-        </div>
-      </header>
+        <fwb-input
+          v-model="urlDraft"
+          placeholder="ws://localhost:8765"
+          size="sm"
+          wrapper-class="min-w-0 max-w-md flex-1"
+          aria-label="Server URL"
+          autocomplete="off"
+          spellcheck="false"
+          @keyup.enter="connectToDraft"
+        />
+      </template>
+      <div class="flex shrink-0 items-center gap-2">
+        <fwb-button
+          v-if="connected || status === 'connecting'"
+          size="sm"
+          color="red"
+          outline
+          :aria-label="connected ? 'Disconnect' : 'Cancel connecting'"
+          :title="connected ? 'Disconnect' : 'Cancel connecting'"
+          @click="disconnect"
+        >
+          <span class="icon-[mdi--lan-disconnect] block size-4" aria-hidden="true"></span>
+        </fwb-button>
+        <fwb-button
+          v-else
+          size="sm"
+          :disabled="!urlDraft.trim()"
+          aria-label="Connect"
+          title="Connect"
+          @click="connectToDraft"
+        >
+          <span class="icon-[mdi--lan-connect] block size-4" aria-hidden="true"></span>
+        </fwb-button>
+        <fwb-button
+          size="sm"
+          color="alternative"
+          :disabled="!connected"
+          aria-label="Host details"
+          title="Host details"
+          @click="hostModalOpen = true"
+        >
+          <span class="icon-[mdi--information-outline] block size-4" aria-hidden="true"></span>
+        </fwb-button>
+      </div>
+    </header>
 
+    <!-- Connected: workspace -->
+    <template v-if="connected">
       <div class="flex min-h-0 flex-1">
         <SessionsSidebar
           class="w-72 shrink-0"
-          :selected-uri="selectedSessionUri"
-          @select="selectedSessionUri = $event"
+          :selected-uri="creatingSession ? null : selectedSessionUri"
+          :creating="creatingSession"
+          @select="onSelect"
+          @new="creatingSession = true"
         />
+        <NewSessionView v-if="creatingSession" class="min-w-0 flex-1" @created="onCreated" />
         <SessionView
+          v-else
           class="min-w-0 flex-1"
           :session-uri="selectedSessionUri"
-          @closed="selectedSessionUri = null"
+          :first-message="firstMessage"
+          @first-message-sent="firstMessage = null"
+          @closed="onSelect(null)"
         />
       </div>
     </template>
@@ -142,7 +255,7 @@ defineExpose({
       class="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 text-slate-500"
     >
       <fwb-spinner size="8" />
-      <p class="text-sm">Connecting to {{ hostUrl }}…</p>
+      <p class="text-sm">Connecting to {{ maskHostUrl(hostUrl) }}…</p>
     </div>
 
     <!-- Connection failed (or the host went away) -->
@@ -168,7 +281,7 @@ defineExpose({
     >
       <slot name="disconnected" :connect="() => connect()">
         <template v-if="hostUrl">
-          <p class="text-sm">Not connected to {{ hostUrl }}.</p>
+          <p class="text-sm">Not connected to {{ maskHostUrl(hostUrl) }}.</p>
           <fwb-button @click="connect">Connect</fwb-button>
         </template>
         <p v-else class="text-sm">No AHP server configured.</p>

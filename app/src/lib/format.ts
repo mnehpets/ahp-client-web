@@ -25,3 +25,12 @@ export function formatRelativeTime(iso: string): string {
   if (abs < 86400) return `${prefix}${Math.round(abs / 3600)}h${suffix}`
   return `${prefix}${Math.round(abs / 86400)}d${suffix}`
 }
+
+/**
+ * A host URL safe to display: everything from `?` on is replaced by `?…`,
+ * because the query usually carries the access token.
+ */
+export function maskHostUrl(url: string): string {
+  const i = url.indexOf('?')
+  return i === -1 ? url : `${url.slice(0, i)}?…`
+}

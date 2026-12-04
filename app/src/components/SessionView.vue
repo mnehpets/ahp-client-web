@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { FwbSelect, FwbSpinner } from 'flowbite-vue'
+import { FwbButton, FwbModal, FwbSelect, FwbSpinner } from 'flowbite-vue'
 import type {
   ChatSummary,
   SessionModelInfo,
@@ -14,20 +14,22 @@ import {
   type SessionChannelStore,
 } from '../ahp/session'
 import { chatLabel } from '../ahp/chat'
+import { describeError, type DescribedError } from '../ahp/errors'
 import { useConnection } from '../composables/useConnection'
 import { useRootChannel } from '../composables/useRootChannel'
 import ChatView from './ChatView.vue'
 import ErrorNote from './ErrorNote.vue'
+import type { FirstMessage } from './NewSessionView.vue'
 import SessionInspector from './SessionInspector.vue'
 
-const props = defineProps<{ sessionUri: string | null }>()
-const emit = defineEmits<{ closed: [] }>()
+const props = defineProps<{ sessionUri: string | null; firstMessage?: FirstMessage | null }>()
+const emit = defineEmits<{ closed: []; firstMessageSent: [] }>()
 
 // Shell: owns the session channel for the selected session and lays out the
 // chat-first workspace. The header carries the session identity + activity;
 // the chat switcher only speaks in roles (Main/Side/…) plus titles that add
-// information. Session details live in an inline disclosure under the chat
-// header (session scope); host info is app-level chrome in App.vue.
+// information. Session details open in a modal from an icon button in the chat
+// header (session scope), next to the dispose button; host info is app-level chrome in App.vue.
 const connection = useConnection()
 const { disposeSession, sessions } = connection
 
@@ -104,13 +106,27 @@ const chatOptions = computed(() =>
 )
 
 const disposing = ref(false)
+const detailsOpen = ref(false)
+const disposeError = ref<DescribedError | null>(null)
+
+watch(
+  () => props.sessionUri,
+  () => {
+    detailsOpen.value = false
+    disposeError.value = null
+  },
+)
 
 async function onDispose(): Promise<void> {
   if (!props.sessionUri) return
+  if (!window.confirm('Dispose this session? This cannot be undone.')) return
   disposing.value = true
+  disposeError.value = null
   try {
     await disposeSession(props.sessionUri)
     emit('closed')
+  } catch (e) {
+    disposeError.value = describeError(e)
   } finally {
     disposing.value = false
   }
@@ -155,13 +171,13 @@ async function onDispose(): Promise<void> {
     <template v-else-if="state">
       <!-- Chat header: what session/chat am I in -->
       <header
-        class="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-2"
+        class="flex shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 border-l-4 border-l-indigo-500 bg-indigo-50/60 px-4 py-3 shadow-sm"
       >
         <div class="min-w-0 flex-1">
-          <p class="truncate text-sm font-semibold text-slate-900">
+          <h1 class="truncate text-lg font-bold leading-tight text-slate-900">
             {{ summary?.title ?? sessionUri }}
-          </p>
-          <p class="truncate text-xs text-slate-500">
+          </h1>
+          <p class="mt-0.5 truncate text-xs text-slate-500">
             {{ activeChat?.activity ?? summary?.activity ?? '' }}
           </p>
         </div>
@@ -175,17 +191,46 @@ async function onDispose(): Promise<void> {
           wrapper-class="w-44"
           aria-label="Chat"
         />
+
+        <fwb-button
+          size="sm"
+          color="alternative"
+          aria-label="Session details"
+          title="Session details"
+          @click="detailsOpen = true"
+        >
+          <span class="icon-[mdi--information-outline] block size-4" aria-hidden="true"></span>
+        </fwb-button>
+        <fwb-button
+          size="sm"
+          color="red"
+          outline
+          :loading="disposing"
+          aria-label="Dispose session"
+          title="Dispose session"
+          @click="onDispose"
+        >
+          <span class="icon-[mdi--trash-can-outline] block size-4" aria-hidden="true"></span>
+        </fwb-button>
       </header>
 
+      <p v-if="disposeError" class="shrink-0 border-b border-red-100 bg-red-50 px-4 py-2 text-xs text-red-600">
+        Could not dispose session: <ErrorNote :error="disposeError" />
+      </p>
+
       <!-- Session details: occasional reference info, in the session's own scope -->
-      <details class="group shrink-0 border-b border-slate-100 bg-white">
-        <summary
-          class="flex cursor-pointer list-none items-center gap-1.5 px-4 py-1.5 text-xs text-slate-400 hover:text-slate-600 [&::-webkit-details-marker]:hidden"
-        >
-          <span class="inline-block text-[9px] transition-transform group-open:rotate-90">▶</span>
-          Session details
-        </summary>
-        <div class="max-h-[24rem] overflow-y-auto border-t border-slate-100">
+      <fwb-modal
+        v-if="detailsOpen"
+        size="2xl"
+        focus-trap
+        header-class="border-b border-slate-200 px-5 py-3"
+        body-class="p-0"
+        @close="detailsOpen = false"
+      >
+        <template #header>
+          <h2 class="text-sm font-semibold text-slate-900">Session details</h2>
+        </template>
+        <template #body>
           <p v-if="actionError" class="px-4 pt-3 text-xs text-red-600">
             <ErrorNote :error="actionError" />
           </p>
@@ -193,13 +238,11 @@ async function onDispose(): Promise<void> {
             v-if="summary"
             :summary="summary"
             :state="state"
-            :disposing="disposing"
-            @dispose="onDispose"
             @toggle-customization="onToggleCustomization"
           />
           <p v-else class="p-4 text-xs text-slate-400">Session metadata not loaded yet.</p>
-        </div>
-      </details>
+        </template>
+      </fwb-modal>
 
       <!-- The chat itself -->
       <ChatView
@@ -209,7 +252,9 @@ async function onDispose(): Promise<void> {
         :chat="activeChat"
         :models="models"
         :agents="agents"
+        :first-message="firstMessage"
         class="min-h-0 flex-1"
+        @first-message-sent="emit('firstMessageSent')"
       />
       <div v-else class="flex flex-1 items-center justify-center p-10 text-sm text-slate-400">
         This session has no chats yet.

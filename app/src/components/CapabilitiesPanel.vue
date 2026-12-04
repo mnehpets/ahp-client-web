@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { maskHostUrl } from '../lib/format'
 import type { InitializeResult } from '@microsoft/agent-host-protocol'
 
 const props = defineProps<{
@@ -55,7 +56,7 @@ const snapshotResources = computed(() => props.init.snapshots.map((s) => s.resou
 
       <div class="flex items-start justify-between gap-3 py-2">
         <dt class="shrink-0 text-slate-400">Host URL</dt>
-        <dd class="break-all text-right font-mono text-[10px] text-slate-600">{{ hostUrl }}</dd>
+        <dd class="break-all text-right font-mono text-[10px] text-slate-600">{{ maskHostUrl(hostUrl) }}</dd>
       </div>
 
       <div class="flex items-start justify-between gap-3 py-2">

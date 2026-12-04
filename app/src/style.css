@@ -9,6 +9,7 @@
  * layout/colors use literal values in the .ahp-scope rule below.
  */
 @import 'tailwindcss/theme.css' theme(inline);
+@plugin '@iconify/tailwind4';
 
 /*
  * Flowbite Vue. `tailwind.css` only points Tailwind at the components' class
