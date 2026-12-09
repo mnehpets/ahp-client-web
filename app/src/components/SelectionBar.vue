@@ -9,10 +9,11 @@ import type {
   SessionModelInfo,
 } from '@microsoft/agent-host-protocol'
 import type { AgentOption } from '../ahp/session'
+import { BUTTON, SELECT } from '../lib/controls'
 import ConfigForm from './ConfigForm.vue'
 
 /**
- * Per-message model/agent selectors (top of the composer). Selection rides on
+ * The composer's per-message model/agent selectors. Selection rides on
  * the message itself — `Message.model` / `Message.agent` — so it may change
  * every turn. A custom agent that pins a model wins: the model select then
  * shows the pin, disabled.
@@ -95,39 +96,46 @@ function onAgent(raw: string): void {
 </script>
 
 <template>
-  <div
-    v-if="modelOptions.length || agentOptionsList.length"
-    class="mb-2 flex flex-wrap items-center gap-2"
+  <fwb-select
+    v-if="modelOptions.length"
+    :model-value="effectiveModelId"
+    :options="modelOptions"
+    placeholder="Default model"
+    size="sm"
+    wrapper-class="w-40"
+    :class="SELECT"
+    chevron-class="!right-2"
+    :disabled="disabled || !!pinnedModelId"
+    :title="pinnedModelId ? 'Model pinned by agent' : 'Model'"
+    aria-label="Model"
+    clearable
+    @update:model-value="onModel(String($event))"
+  />
+  <fwb-button
+    v-if="hasConfig"
+    size="xs"
+    color="alternative"
+    :class="BUTTON"
+    :disabled="disabled"
+    @click="openOptions"
   >
-    <fwb-select
-      v-if="modelOptions.length"
-      :model-value="effectiveModelId"
-      :options="modelOptions"
-      placeholder="Default model"
-      size="sm"
-      wrapper-class="w-44"
-      aria-label="Model"
-      :disabled="disabled || !!pinnedModelId"
-      @update:model-value="onModel(String($event))"
-      clearable
-    />
-    <fwb-button v-if="hasConfig" size="sm" color="alternative" :disabled="disabled" @click="openOptions">
-      Options
-    </fwb-button>
-    <fwb-select
-      v-if="agentOptionsList.length"
-      :model-value="agentSelection?.uri ?? ''"
-      :options="agentOptionsList"
-      placeholder="Default agent"
-      size="sm"
-      wrapper-class="w-40"
-      aria-label="Agent"
-      :disabled="disabled"
-      @update:model-value="onAgent(String($event))"
-      clearable
-    />
-    <span v-if="pinnedModelId" class="text-[10px] text-slate-400">model pinned by agent</span>
-  </div>
+    Options
+  </fwb-button>
+  <fwb-select
+    v-if="agentOptionsList.length"
+    :model-value="agentSelection?.uri ?? ''"
+    :options="agentOptionsList"
+    placeholder="Default agent"
+    size="sm"
+    wrapper-class="w-36"
+    :class="SELECT"
+    chevron-class="!right-2"
+    :disabled="disabled"
+    title="Agent"
+    aria-label="Agent"
+    clearable
+    @update:model-value="onAgent(String($event))"
+  />
 
   <fwb-modal
     v-if="optionsOpen"

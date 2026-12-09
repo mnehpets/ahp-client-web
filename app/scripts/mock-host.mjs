@@ -134,6 +134,25 @@ const lateAgent = {
   capabilities: { multipleChats: {} },
 }
 
+// Host-wide config. `workspaceTrust` follows VS Code's agent host.
+let rootConfig = {
+  schema: {
+    type: 'object',
+    properties: { workspaceTrust: { type: 'object', title: 'Workspace Trust' } },
+  },
+  values: {},
+}
+
+// A tiny directory tree for `resourceList`.
+const folders = {
+  'file:///': ['workspace'],
+  'file:///workspace': ['app', 'docs', 'packages'],
+  'file:///workspace/app': ['src'],
+  'file:///workspace/app/src': [],
+  'file:///workspace/docs': [],
+  'file:///workspace/packages': [],
+}
+
 // ─── Session catalogue (Phase 2) ────────────────────────────────────────────
 //
 // SessionStatus bitset: Idle=1, Error=2, InProgress=8, InputNeeded=24,
@@ -1134,6 +1153,13 @@ function handleDispatchAction(conn, msg) {
   if (!channel || !action) return
   const origin = { clientId: conn.clientId, clientSeq }
 
+  if (channel === ROOT && action.type === 'root/configChanged') {
+    rootConfig = { ...rootConfig, values: { ...rootConfig.values, ...action.config } }
+    console.log('[mock-host] root config', JSON.stringify(rootConfig.values))
+    notifyActionAll(ROOT, action, origin)
+    return
+  }
+
   const chat = chats.get(channel)
   if (chat) {
     applyChat(channel, action, origin)
@@ -1181,7 +1207,7 @@ function handleInitialize(conn, msg) {
     serverSeq: conn.seq,
     serverInfo: { name: 'mock-ahp-host', version: '0.2.0', title: 'Mock AHP Host' },
     snapshots: [
-      { resource: ROOT, state: { agents, activeSessions: activeSessionCount() }, fromSeq: conn.seq },
+      { resource: ROOT, state: { agents, activeSessions: activeSessionCount(), config: rootConfig }, fromSeq: conn.seq },
     ],
     defaultDirectory: 'file:///workspace',
     completionTriggerCharacters: ['@', '/'],
@@ -1269,7 +1295,7 @@ function handleSubscribe(conn, msg) {
     reply(conn, msg.id, {
       snapshot: {
         resource: ROOT,
-        state: { agents, activeSessions: activeSessionCount() },
+        state: { agents, activeSessions: activeSessionCount(), config: rootConfig },
         fromSeq: conn.seq,
       },
     })
@@ -1409,6 +1435,11 @@ wss.on('connection', (ws) => {
         return handleSubscribe(conn, msg)
       case 'fetchTurns':
         return handleFetchTurns(conn, msg)
+      case 'resourceList': {
+        const names = folders[msg.params?.uri]
+        if (!names) return replyError(conn, msg.id, -32008, 'Directory not found')
+        return reply(conn, msg.id, { entries: names.map((name) => ({ name, type: 'directory' })) })
+      }
       default:
         // ping / resolveSessionConfig / … — acknowledge with an empty result.
         return reply(conn, msg.id, {})

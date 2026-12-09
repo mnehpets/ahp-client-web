@@ -188,6 +188,18 @@ Render the spec's status machine:
   `provider`, `createdAt` never change (summary updates must omit them). There
   is no migration command; switching harnesses means dispose + create. Mutable
   afterwards: working directories, per-message `model` / `agent`.
+- **Working directory** is chosen when the session is created
+  (`createSession.workingDirectories`; omitted, the host picks). The picker
+  browses the host with `resourceList`, starting at
+  `InitializeResult.defaultDirectory`, and also accepts a typed path. The client
+  sends one directory.
+- **Workspace trust is a workaround, not part of the spec.** AHP has no
+  workspace trust and doesn't say who owns host settings or whether they survive
+  a restart. This client follows VS Code's convention, a host-wide
+  `workspaceTrust` setting listing trusted folders, and only when the host
+  publishes that setting. The host is the only store; the client keeps no copy.
+  Not yet checked: whether ahpd keeps the setting across a restart (VS Code's
+  host deliberately doesn't, and expects the client to supply it).
 - **Custom agents: harness-scoped menu, per-message pick.** `AgentCustomization`
   entries are children of the harness's containers (bundled plugins, watched
   directories), propagated into `SessionState.customizations` at creation — an
@@ -239,19 +251,22 @@ Render the spec's status machine:
 
 - Left: session list (title + activity subtitle; a single attention dot at
   the far right — amber needs-input, red error, green new-since-read; nothing
-  when all clear, dimmed when archived). The harness select above it is a
-  creation parameter, not a list filter.
+  when all clear, dimmed when archived).
 - Center: chat transcript (turns as cards; user message as a tinted bubble,
   streaming markdown; tool call cards inline with approval affordances;
   input-request forms inline). Session details (meta, inputNeeded, dispose)
-  sit in an inline `<details>` disclosure under the chat header — occasional
+  open in a modal from an icon button in the chat header — occasional
   reference info stays in the session's own scope instead of a side panel.
-- Host info (capabilities, harness catalogue): a modal dialog opened from a
-  quiet header button — rarely needed reference detail, deliberately absent
-  from the workspace (most users never open it).
-- Top of composer: model/agent selectors + attachment button.
-- flowbite-vue components: drawer/sidebar, cards, badges, buttons, dropdowns, modals
-  for confirmations, textarea for composer.
+- Host info (capabilities, workspace trust list, harness catalogue): a modal
+  dialog opened from a quiet header button — rarely needed reference detail,
+  deliberately absent from the workspace (most users never open it).
+- Input panel (`Composer.vue`, shared by new and ongoing sessions): message box,
+  then one row below it. Left: harness, working directory and trust (editable
+  while the session is new, read-only labels afterwards), then model and agent
+  selectors. Right: the action buttons (Send; Queue / Steer / Cancel during a
+  turn). There is no attachment button yet.
+- flowbite-vue components: cards, badges, buttons, modals, and `FwbSelect` for
+  the option pickers (sized down with a `class`).
 
 ## 8. Error handling & reconnection
 
@@ -290,19 +305,19 @@ Render the spec's status machine:
 - Manual matrix against at least two hosts (different capability sets) to catch
   capability gating bugs.
 
-## 11. Directory layout (intended)
+## 11. Directory layout
 
 ```
 app/
   src/
-    main.ts
-    App.vue
-    ahp/                # connection lifecycle, subscription manager, reconcile glue
-    composables/        # per-channel state exposed as composables
-    components/
-      session/          # list, badges, settings panel
-      chat/             # transcript, turn, response parts, composer
-      tools/            # tool call cards, confirmation UI
-      common/           # flowbite wrappers
-    types/              # view-model types derived from protocol types
+    index.ts              # plugin + exports
+    style.css
+    ahp/                  # protocol layer: connection store, session/chat
+                          #   channel stores, errors, workspace/trust helpers
+    composables/          # useConnection, useRootChannel
+    components/           # AhpClient(Stored), session list/view, chat view,
+                          #   Composer, FolderPicker, tool/input cards, host modal
+    lib/                  # formatting, markdown, shared control styles
+  dev/                    # dev harness pages
+  scripts/mock-host.mjs   # mock AHP host for local development
 ```

@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { FwbButton, FwbSelect } from 'flowbite-vue'
+import { FwbButton } from 'flowbite-vue'
 import type { AgentSelection, ModelSelection } from '@microsoft/agent-host-protocol'
 import type { MessageSelection } from '../ahp/chat'
 import { agentOptions } from '../ahp/session'
 import { describeError, type DescribedError } from '../ahp/errors'
 import { useConnection } from '../composables/useConnection'
 import { useRootChannel } from '../composables/useRootChannel'
+import Composer from './Composer.vue'
 import ErrorNote from './ErrorNote.vue'
-import SelectionBar from './SelectionBar.vue'
 
 /** The first message, handed over so the new session's chat can send it. */
 export interface FirstMessage {
@@ -28,19 +28,17 @@ const provider = ref('')
 const text = ref('')
 const modelSelection = ref<ModelSelection | null>(null)
 const agentSelection = ref<AgentSelection | null>(null)
+const folder = ref<string | null>(null)
 const busy = ref(false)
 const error = ref<DescribedError | null>(null)
 
-const providerOptions = computed(() =>
-  harnesses.value.map((h) => ({ name: h.displayName || h.provider, value: h.provider })),
-)
 // The protocol has no "default harness" marker, so the host's default can't be
 // shown — the first harness the host lists is preselected instead, which keeps
 // the harness explicit (and its models selectable).
 watch(
-  providerOptions,
-  (options) => {
-    if (!provider.value && options.length) provider.value = options[0].value
+  harnesses,
+  (list) => {
+    if (!provider.value && list.length) provider.value = list[0].provider
   },
   { immediate: true },
 )
@@ -52,12 +50,11 @@ const harness = computed(() => harnesses.value.find((h) => h.provider === provid
 const models = computed(() => harness.value?.models ?? [])
 const agents = computed(() => agentOptions(harness.value ?? {}))
 
-function onProvider(raw: string): void {
-  provider.value = raw
-  // Model ids and agents are harness-specific.
+// Model ids and agents are harness-specific.
+watch(provider, () => {
   modelSelection.value = null
   agentSelection.value = null
-}
+})
 
 async function onSend(): Promise<void> {
   const message = text.value
@@ -65,7 +62,10 @@ async function onSend(): Promise<void> {
   busy.value = true
   error.value = null
   try {
-    const uri = await createSession({ provider: provider.value || undefined })
+    const uri = await createSession({
+      provider: provider.value || undefined,
+      workingDirectories: folder.value ? [folder.value] : undefined,
+    })
     emit('created', uri, {
       text: message,
       selection: {
@@ -77,13 +77,6 @@ async function onSend(): Promise<void> {
     error.value = describeError(e)
   } finally {
     busy.value = false
-  }
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault()
-    void onSend()
   }
 }
 </script>
@@ -99,49 +92,34 @@ function onKeydown(event: KeyboardEvent): void {
           Not created yet — it starts when you send the first message.
         </p>
       </div>
-      <!-- A session is bound to its harness for life, so it is chosen here. -->
-      <fwb-select
-        :model-value="provider"
-        :options="providerOptions"
-        placeholder="Choose a harness"
-        size="sm"
-        wrapper-class="w-48"
-        aria-label="Harness for the new session"
-        :disabled="busy"
-        @update:model-value="onProvider(String($event))"
-      />
     </header>
 
     <div class="flex min-h-0 flex-1 items-center justify-center p-10 text-center">
       <p class="text-sm text-slate-400">Write the first message below to begin.</p>
     </div>
 
-    <div class="shrink-0 border-t border-slate-200 bg-white px-4 py-3">
-      <div class="mx-auto max-w-3xl">
+    <Composer
+      v-model:text="text"
+      v-model:model-selection="modelSelection"
+      v-model:agent-selection="agentSelection"
+      v-model:provider="provider"
+      v-model:folder="folder"
+      is-new
+      :disabled="busy"
+      :models="models"
+      :agents="agents"
+      @submit="onSend"
+    >
+      <template #notice>
         <p v-if="error" class="mb-2 text-xs text-red-600">
           Could not create the session: <ErrorNote :error="error" />
         </p>
-        <SelectionBar
-          v-model:model-selection="modelSelection"
-          v-model:agent-selection="agentSelection"
-          :models="models"
-          :agents="agents"
-          :disabled="busy"
-        />
-        <textarea
-          v-model="text"
-          rows="3"
-          class="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none"
-          :disabled="busy"
-          placeholder="Message the agent… (Enter to send · Shift+Enter for a newline)"
-          @keydown="onKeydown"
-        />
-        <div class="mt-2">
-          <fwb-button size="sm" :loading="busy" :disabled="busy || !text.trim()" @click="onSend">
-            Send
-          </fwb-button>
-        </div>
-      </div>
-    </div>
+      </template>
+      <template #actions>
+        <fwb-button size="sm" :loading="busy" :disabled="busy || !text.trim()" @click="onSend">
+          Send
+        </fwb-button>
+      </template>
+    </Composer>
   </section>
 </template>

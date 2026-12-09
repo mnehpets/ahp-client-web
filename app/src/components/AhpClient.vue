@@ -6,6 +6,7 @@ import SessionView from './SessionView.vue'
 import NewSessionView, { type FirstMessage } from './NewSessionView.vue'
 import CapabilitiesPanel from './CapabilitiesPanel.vue'
 import HarnessCatalogue from './HarnessCatalogue.vue'
+import TrustSettings from './TrustSettings.vue'
 import ErrorNote from './ErrorNote.vue'
 import { createConnectionStore, type ConnectionStatus } from '../ahp/connection'
 import { maskHostUrl } from '../lib/format'
@@ -309,6 +310,7 @@ defineExpose({
           :client-id="clientId"
           :seen-server-seq="seenServerSeq"
         />
+        <TrustSettings />
         <HarnessCatalogue :harnesses="harnesses" :active-sessions="activeSessions" />
       </template>
     </fwb-modal>

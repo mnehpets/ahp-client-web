@@ -60,11 +60,10 @@ const summary = computed<SessionSummary | null>(
 // Per-message settings: the bound harness's model catalogue + the session's
 // custom agents (the session is permanently bound to its harness).
 const { harnesses } = useRootChannel()
-const models = computed<SessionModelInfo[]>(
-  () =>
-    harnesses.value.find((h) => h.provider === (summary.value?.provider ?? state.value?.provider))
-      ?.models ?? [],
-)
+const provider = computed(() => summary.value?.provider ?? state.value?.provider)
+const harness = computed(() => harnesses.value.find((h) => h.provider === provider.value))
+const models = computed<SessionModelInfo[]>(() => harness.value?.models ?? [])
+const harnessName = computed(() => harness.value?.displayName || provider.value)
 const agents = computed<AgentOption[]>(() => (state.value ? agentOptions(state.value) : []))
 const actionError = computed(() => channel.value?.actionError.value ?? null)
 
@@ -252,6 +251,8 @@ async function onDispose(): Promise<void> {
         :chat="activeChat"
         :models="models"
         :agents="agents"
+        :harness-name="harnessName"
+        :working-directories="activeChat.workingDirectories ?? state.workingDirectories"
         :first-message="firstMessage"
         class="min-h-0 flex-1"
         @first-message-sent="emit('firstMessageSent')"

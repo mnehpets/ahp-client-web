@@ -17,6 +17,7 @@ import {
   type ActionEnvelope,
   type InitializeResult,
   type RootAction,
+  type RootConfigChangedAction,
   type RootState,
   type SessionSummary,
 } from '@microsoft/agent-host-protocol'
@@ -25,6 +26,7 @@ import { WebSocketTransport } from '@microsoft/agent-host-protocol/ws'
 import { describeError, type DescribedError } from './errors'
 import { createSessionChannelStore, type SessionChannelStore } from './session'
 import { createChatChannelStore, type ChatChannelStore } from './chat'
+import { readWorkspaceTrust, sameFolder, WORKSPACE_TRUST_KEY, type WorkspaceTrust } from './workspace'
 
 export const ROOT_URI = 'ahp-root://' as const
 
@@ -53,6 +55,8 @@ export function createConnectionStore(options: ConnectionStoreOptions = {}): Ahp
   const clientId = ref(options.initialClientId ?? newClientId())
   const initializeResult = shallowRef<InitializeResult | null>(null)
   const rootState = shallowRef<RootState>({ agents: [] })
+
+  const trustError = ref<DescribedError | null>(null)
 
   /** Highest `serverSeq` applied to `rootState` (0 before the handshake). */
   const seenServerSeq = ref(0)
@@ -100,6 +104,7 @@ export function createConnectionStore(options: ConnectionStoreOptions = {}): Ahp
     initializeResult.value = null
     rootState.value = { agents: [] }
     seenServerSeq.value = 0
+    trustError.value = null
     resetSessionState()
 
     const epoch = ++connectEpoch
@@ -207,8 +212,47 @@ export function createConnectionStore(options: ConnectionStoreOptions = {}): Ahp
   /** Apply one ordered envelope to the root state (idempotent by `serverSeq`). */
   function applyEnvelope(envelope: ActionEnvelope): void {
     if (envelope.serverSeq <= seenServerSeq.value) return
+    if (envelope.rejectionReason) {
+      trustError.value = { origin: 'host', message: envelope.rejectionReason }
+      seenServerSeq.value = envelope.serverSeq
+      return
+    }
     rootState.value = rootReducer(rootState.value, envelope.action as RootAction)
     seenServerSeq.value = envelope.serverSeq
+  }
+
+  // ─── Working directories and trust ────────────────────────────────────────
+
+  /** Names of the folders directly inside a host directory (`resourceList`). */
+  async function listDirectory(uri: string): Promise<string[]> {
+    const client = activeClient
+    if (!client) throw new Error('listDirectory() requires an active connection')
+    const result = await client.request('resourceList', { channel: ROOT_URI, uri })
+    return result.entries
+      .filter((e) => e.type === 'directory')
+      .map((e) => e.name)
+      .sort((a, b) => a.localeCompare(b))
+  }
+
+  /** Trust or stop trusting one folder, by changing the host's `workspaceTrust`. */
+  function setFolderTrust(uri: string, trusted: boolean): void {
+    const trust = readWorkspaceTrust(rootState.value)
+    if (!trust || !activeClient) return
+    const others = trust.trustedUris.filter((t) => !sameFolder(t, uri))
+    sendTrust({ ...trust, trustedUris: trusted ? [...others, uri] : others })
+  }
+
+  function sendTrust(trust: WorkspaceTrust): void {
+    trustError.value = null
+    try {
+      activeClient?.dispatch(ROOT_URI, {
+        // A `declare const enum` member, which `isolatedModules` cannot import.
+        type: 'root/configChanged' as RootConfigChangedAction['type'],
+        config: { [WORKSPACE_TRUST_KEY]: trust },
+      })
+    } catch (e) {
+      trustError.value = describeError(e)
+    }
   }
 
   // ─── Session catalogue (imperative cache, kept live by notifications) ─────
@@ -381,6 +425,9 @@ export function createConnectionStore(options: ConnectionStoreOptions = {}): Ahp
     refreshSessions,
     createSession,
     disposeSession,
+    listDirectory,
+    trustError: computed(() => trustError.value),
+    setFolderTrust,
     openSession,
     closeSession,
     openChat,
@@ -436,6 +483,10 @@ export interface AhpConnectionStore {
   refreshSessions: () => Promise<void>
   createSession: (params?: CreateSessionOptions) => Promise<string>
   disposeSession: (uri: string) => Promise<void>
+  listDirectory: (uri: string) => Promise<string[]>
+  /** The last failure to change trust. */
+  trustError: ComputedRef<DescribedError | null>
+  setFolderTrust: (uri: string, trusted: boolean) => void
   /** Open (or reuse) a session channel projection. */
   openSession: (uri: string) => SessionChannelStore
   /** Close a session channel projection and release its subscription. */

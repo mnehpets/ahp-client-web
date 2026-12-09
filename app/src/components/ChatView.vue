@@ -12,7 +12,7 @@ import type { AgentOption } from '../ahp/session'
 import { useConnection } from '../composables/useConnection'
 import ChatTurn from './ChatTurn.vue'
 import ErrorNote from './ErrorNote.vue'
-import SelectionBar from './SelectionBar.vue'
+import Composer from './Composer.vue'
 import type { FirstMessage } from './NewSessionView.vue'
 
 const props = defineProps<{
@@ -20,6 +20,9 @@ const props = defineProps<{
   chat: ChatSummary
   models: SessionModelInfo[]
   agents: AgentOption[]
+  /** Fixed for the life of the session, so shown but not editable. */
+  harnessName?: string
+  workingDirectories?: string[]
   /** Written in the new-session view; sent once, as soon as this chat is open. */
   firstMessage?: FirstMessage | null
 }>()
@@ -108,14 +111,6 @@ function onSteer(): void {
   if (!text.trim()) return
   channel.sendSteering(text, selection.value)
   composerText.value = ''
-}
-
-function onKeydown(event: KeyboardEvent): void {
-  // Enter sends; Shift+Enter inserts a newline.
-  if (event.key === 'Enter' && !event.shiftKey) {
-    event.preventDefault()
-    if (interactive.value) onSubmit()
-  }
 }
 
 // Scroll behavior: the bottom ("now") is the default on open, and the view
@@ -255,55 +250,47 @@ async function onLoadOlder(): Promise<void> {
         </div>
       </div>
 
-      <!-- Composer -->
-      <div class="shrink-0 border-t border-slate-200 bg-white px-4 py-3">
-        <div class="mx-auto max-w-3xl">
-          <SelectionBar
-            v-model:model-selection="modelSelection"
-            v-model:agent-selection="agentSelection"
-            :models="models"
-            :agents="agents"
-            :disabled="!interactive"
-          />
-          <textarea
-            v-model="composerText"
-            rows="3"
-            class="w-full resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-400 focus:outline-none"
-            :disabled="!interactive"
-            placeholder="Message the agent… (Enter to send · Shift+Enter for a newline)"
-            @keydown="onKeydown"
-          />
-          <div class="mt-2 flex flex-wrap items-center gap-2">
-            <fwb-button size="sm" :disabled="!interactive" @click="onSubmit">
-              {{ hasActiveTurn ? 'Queue message' : 'Send' }}
-            </fwb-button>
-            <fwb-button
-              v-if="hasActiveTurn"
-              size="sm"
-              color="alternative"
-              :disabled="!interactive"
-              @click="onSteer"
-            >
-              Steer
-            </fwb-button>
-            <fwb-button v-if="hasActiveTurn" size="sm" color="red" outline @click="channel.cancelTurn()">
-              Cancel turn
-            </fwb-button>
-            <fwb-button
-              v-if="resumable && !hasActiveTurn"
-              size="sm"
-              color="alternative"
-              @click="channel.resumeTurn()"
-            >
-              Resume turn
-            </fwb-button>
-            <span v-if="channel.pendingSends.value" class="text-xs text-slate-400">sending…</span>
-            <span v-if="!interactive" class="text-xs text-slate-400">
-              {{ String(state.interactivity ?? 'read-only') === 'hidden' ? 'Hidden chat' : 'Read-only chat' }}
-            </span>
-          </div>
-        </div>
-      </div>
+      <Composer
+        v-model:text="composerText"
+        v-model:model-selection="modelSelection"
+        v-model:agent-selection="agentSelection"
+        :disabled="!interactive"
+        :models="models"
+        :agents="agents"
+        :harness-name="harnessName"
+        :working-directories="workingDirectories"
+        @submit="onSubmit"
+      >
+        <template #actions>
+        <span v-if="channel.pendingSends.value" class="text-xs text-slate-400">sending…</span>
+        <span v-if="!interactive" class="text-xs text-slate-400">
+          {{ String(state.interactivity ?? 'read-only') === 'hidden' ? 'Hidden chat' : 'Read-only chat' }}
+        </span>
+        <fwb-button size="sm" :disabled="!interactive" @click="onSubmit">
+          {{ hasActiveTurn ? 'Queue message' : 'Send' }}
+        </fwb-button>
+        <fwb-button
+          v-if="hasActiveTurn"
+          size="sm"
+          color="alternative"
+          :disabled="!interactive"
+          @click="onSteer"
+        >
+          Steer
+        </fwb-button>
+        <fwb-button v-if="hasActiveTurn" size="sm" color="red" outline @click="channel.cancelTurn()">
+          Cancel turn
+        </fwb-button>
+        <fwb-button
+          v-if="resumable && !hasActiveTurn"
+          size="sm"
+          color="alternative"
+          @click="channel.resumeTurn()"
+        >
+          Resume turn
+        </fwb-button>
+        </template>
+      </Composer>
     </template>
   </div>
 </template>
